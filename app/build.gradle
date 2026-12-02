@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
+
+android {
+    namespace 'br.fakiani.chsfotos'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'br.fakiani.chsfotos'
+        minSdk 29
+        targetSdk 34
+        versionCode runNumber
+        versionName "0.1.${runNumber}"
+    }
+
+    signingConfigs {
+        // Chave fixa (sem valor de seguranca) para que cada APK novo instale por cima do anterior
+        // sem apagar as fotos cadastradas.
+        fixa {
+            storeFile file('chs-fixa.keystore')
+            storePassword 'android'
+            keyAlias 'chs'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixa
+        }
+        debug {
+            signingConfig signingConfigs.fixa
+        }
+    }
+
+    // os blocos da planta ja sao PNG comprimidos
+    androidResources {
+        noCompress 'png'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

@@ -1,0 +1,450 @@
+package br.fakiani.chsfotos;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends Activity implements PlanView.Listener {
+
+    private static final int REQ_CAMERA = 1, REQ_GALERIA = 2;
+
+    private SharedPreferences prefs;
+    private Planta planta;
+    private PlanView plan;
+    private TextView titulo, aviso;
+    private Button btCadastro;
+    private boolean cadastro;
+
+    // painel do ambiente (modo cadastro)
+    private Dialog painel;
+    private Planta.Ambiente painelAmb;
+    private float painelX, painelY;
+    private TextView painelNome, painelInfo;
+    private LinearLayout painelMiniaturas;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(Ui.AZUL);
+        prefs = getSharedPreferences("chs", MODE_PRIVATE);
+        cadastro = b != null && b.getBoolean("cadastro");
+
+        FrameLayout raiz = new FrameLayout(this);
+        plan = new PlanView(this);
+        raiz.addView(plan, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout topo = new LinearLayout(this);
+        topo.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout barra = new LinearLayout(this);
+        barra.setOrientation(LinearLayout.HORIZONTAL);
+        barra.setGravity(Gravity.CENTER_VERTICAL);
+        barra.setBackgroundColor(Ui.AZUL);
+        int p = Ui.dp(this, 12);
+        barra.setPadding(p, Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8));
+        LinearLayout tit = new LinearLayout(this);
+        tit.setOrientation(LinearLayout.VERTICAL);
+        titulo = Ui.texto(this, "", 16, Ui.BRANCO, true);
+        tit.addView(titulo);
+        tit.addView(Ui.texto(this, "CHS – Conjunto Hospitalar de Sorocaba", 12, 0xFFB9C3D9, false));
+        barra.addView(tit, new LinearLayout.LayoutParams(0, -2, 1));
+        Button btFotos = Ui.botao(this, "Fotos", 0xFF2B3A5E, Ui.BRANCO);
+        btFotos.setOnClickListener(v -> startActivity(new Intent(this, DatasActivity.class).putExtra("andar", planta.id)));
+        barra.addView(btFotos, new LinearLayout.LayoutParams(-2, Ui.dp(this, 40)));
+        TextView menu = Ui.texto(this, "⋮", 26, Ui.BRANCO, true);
+        menu.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 12), 0);
+        menu.setOnClickListener(this::abrirMenu);
+        barra.addView(menu);
+        topo.addView(barra);
+        aviso = Ui.texto(this, "Modo cadastro ligado: toque no ambiente para fotografar", 14, Ui.BRANCO, true);
+        aviso.setBackgroundColor(Ui.LARANJA);
+        aviso.setGravity(Gravity.CENTER);
+        aviso.setPadding(p, Ui.dp(this, 6), p, Ui.dp(this, 6));
+        topo.addView(aviso);
+        raiz.addView(topo, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+
+        btCadastro = Ui.botao(this, "", Ui.AZUL, Ui.BRANCO);
+        btCadastro.setTextSize(16);
+        btCadastro.setElevation(Ui.dp(this, 6));
+        btCadastro.setOnClickListener(v -> definirCadastro(!cadastro));
+        FrameLayout.LayoutParams lpb = new FrameLayout.LayoutParams(-2, Ui.dp(this, 54), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lpb.bottomMargin = Ui.dp(this, 22);
+        raiz.addView(btCadastro, lpb);
+
+        Button btAjustar = Ui.botao(this, "⤢", Ui.BRANCO, Ui.AZUL);
+        btAjustar.setTextSize(20);
+        btAjustar.setElevation(Ui.dp(this, 4));
+        btAjustar.setOnClickListener(v -> plan.ajustar());
+        FrameLayout.LayoutParams lpa = new FrameLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48), Gravity.BOTTOM | Gravity.END);
+        lpa.setMargins(0, 0, Ui.dp(this, 14), Ui.dp(this, 25));
+        raiz.addView(btAjustar, lpa);
+
+        setContentView(raiz);
+
+        List<String> andares = Planta.andares(this);
+        String andar = prefs.getString("andar", andares.isEmpty() ? "1andar" : andares.get(0));
+        if (!andares.contains(andar) && !andares.isEmpty()) andar = andares.get(0);
+        abrirAndar(andar);
+        definirCadastro(cadastro);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putBoolean("cadastro", cadastro);
+    }
+
+    private void abrirAndar(String id) {
+        try {
+            planta = Planta.carregar(this, id);
+            prefs.edit().putString("andar", id).apply();
+            titulo.setText(planta.nome);
+            plan.configurar(planta, this);
+            atualizarMarcas();
+        } catch (Exception e) {
+            new AlertDialog.Builder(this).setTitle("Erro ao abrir a planta").setMessage(String.valueOf(e)).show();
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        atualizarMarcas();
+        if (painel != null && painel.isShowing()) atualizarPainel();
+    }
+
+    private void atualizarMarcas() {
+        if (planta == null) return;
+        Db db = Db.get(this);
+        List<Db.Foto> todas = db.doAndar(planta.id);
+        float[] pts = new float[todas.size() * 2];
+        for (int i = 0; i < todas.size(); i++) { pts[2 * i] = todas.get(i).x; pts[2 * i + 1] = todas.get(i).y; }
+        plan.marcas(db.ambientesComFotos(planta.id), pts);
+    }
+
+    private void definirCadastro(boolean on) {
+        cadastro = on;
+        aviso.setVisibility(on ? View.VISIBLE : View.GONE);
+        btCadastro.setText(on ? "✓  Cadastro ligado  ·  desligar" : "📷  Ligar modo cadastro");
+        btCadastro.setBackground(Ui.fundo(this, on ? Ui.LARANJA : Ui.AZUL, 27));
+        if (!on) { plan.marcar(null); plan.selecionar(null); }
+    }
+
+    private void abrirMenu(View v) {
+        PopupMenu pm = new PopupMenu(this, v);
+        pm.getMenu().add(0, 1, 0, "Fotos de hoje");
+        pm.getMenu().add(0, 2, 0, "Fotos por data");
+        pm.getMenu().add(0, 3, 0, "Buscar ambiente");
+        if (Planta.andares(this).size() > 1) pm.getMenu().add(0, 4, 0, "Trocar de andar");
+        pm.getMenu().add(0, 5, 0, "Como usar");
+        pm.setOnMenuItemClickListener(it -> {
+            switch (it.getItemId()) {
+                case 1:
+                    startActivity(new Intent(this, DiaActivity.class).putExtra("andar", planta.id).putExtra("data", Db.hoje()));
+                    return true;
+                case 2:
+                    startActivity(new Intent(this, DatasActivity.class).putExtra("andar", planta.id));
+                    return true;
+                case 3:
+                    Ui.escolherAmbiente(this, planta, "Buscar ambiente", a -> {
+                        plan.selecionar(a);
+                        if (cadastro) abrirPainel(a, a.x, a.y);
+                        else abrirHistorico(a);
+                    });
+                    return true;
+                case 4:
+                    List<String> l = Planta.andares(this);
+                    new AlertDialog.Builder(this).setTitle("Andar")
+                            .setItems(l.toArray(new String[0]), (d, w) -> abrirAndar(l.get(w))).show();
+                    return true;
+                case 5:
+                    ajuda();
+                    return true;
+            }
+            return false;
+        });
+        pm.show();
+    }
+
+    private void ajuda() {
+        new AlertDialog.Builder(this).setTitle("Como usar")
+                .setMessage("1. Navegue pela planta com os dedos: arraste para mover e abra/feche os dedos para o zoom. Dois toques aproximam.\n\n"
+                        + "2. Toque em \"Ligar modo cadastro\" e depois no ambiente onde você está. Tire uma ou várias fotos, ou escolha da galeria.\n\n"
+                        + "3. Desligue o modo cadastro para navegar até o próximo ambiente.\n\n"
+                        + "4. Em \"Fotos\" ficam as fotos separadas por data e por ambiente, para abrir, compartilhar no WhatsApp ou salvar em ZIP.\n\n"
+                        + "Com o modo cadastro desligado, tocar num ambiente verde mostra o histórico de fotos dele. "
+                        + "As fotos também ficam na galeria, no álbum \"CHS Fotos\".")
+                .setPositiveButton("OK", null).show();
+    }
+
+    @Override public void onToque(float x, float y, Planta.Ambiente a) {
+        if (!cadastro) {
+            if (a == null) return;
+            plan.selecionar(a);
+            if (Db.get(this).contar(planta.id, a.id) > 0) abrirHistorico(a);
+            else Toast.makeText(this, a.nome + " – sem fotos ainda", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        plan.marcar(new float[]{x, y});
+        if (a == null) {
+            new AlertDialog.Builder(this).setTitle("Ponto fora dos ambientes mapeados")
+                    .setMessage("Escolha na lista o ambiente desta foto.")
+                    .setPositiveButton("Escolher ambiente", (d, w) ->
+                            Ui.escolherAmbiente(this, planta, "Ambiente", amb -> { plan.selecionar(amb); abrirPainel(amb, x, y); }))
+                    .setNegativeButton("Cancelar", (d, w) -> plan.marcar(null)).show();
+            return;
+        }
+        plan.selecionar(a);
+        abrirPainel(a, x, y);
+    }
+
+    private void abrirHistorico(Planta.Ambiente a) {
+        startActivity(new Intent(this, AmbienteActivity.class)
+                .putExtra("andar", planta.id).putExtra("amb", a.id).putExtra("nome", a.nome));
+    }
+
+    // ---------------- painel do ambiente ----------------
+
+    private void abrirPainel(Planta.Ambiente a, float x, float y) {
+        painelAmb = a;
+        painelX = x;
+        painelY = y;
+        if (painel != null && painel.isShowing()) { atualizarPainel(); return; }
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 18);
+        box.setPadding(p, p, p, p);
+        box.setBackground(Ui.fundo(this, Ui.BRANCO, 18));
+
+        painelNome = Ui.texto(this, "", 20, Ui.AZUL, true);
+        box.addView(painelNome);
+        painelInfo = Ui.texto(this, "", 14, Ui.CINZA, false);
+        box.addView(painelInfo);
+
+        LinearLayout acoes = new LinearLayout(this);
+        acoes.setOrientation(LinearLayout.HORIZONTAL);
+        acoes.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 10));
+        Button foto = Ui.botao(this, "📷  Tirar foto", Ui.LARANJA, Ui.BRANCO);
+        foto.setOnClickListener(v -> tirarFoto());
+        Button gal = Ui.botao(this, "🖼  Da galeria", 0xFFE7ECF5, Ui.AZUL);
+        gal.setOnClickListener(v -> escolherDaGaleria());
+        acoes.addView(foto, Ui.peso(this, 0));
+        View esp = new View(this);
+        acoes.addView(esp, new LinearLayout.LayoutParams(Ui.dp(this, 10), 1));
+        acoes.addView(gal, Ui.peso(this, 0));
+        box.addView(acoes);
+
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        painelMiniaturas = new LinearLayout(this);
+        painelMiniaturas.setOrientation(LinearLayout.HORIZONTAL);
+        hs.addView(painelMiniaturas);
+        box.addView(hs, new LinearLayout.LayoutParams(-1, Ui.dp(this, 84)));
+
+        LinearLayout rod = new LinearLayout(this);
+        rod.setOrientation(LinearLayout.HORIZONTAL);
+        rod.setPadding(0, Ui.dp(this, 10), 0, 0);
+        Button trocar = Ui.botao(this, "Trocar ambiente", Ui.BRANCO, Ui.CINZA);
+        trocar.setOnClickListener(v -> Ui.escolherAmbiente(this, planta, "Ambiente correto", amb -> {
+            plan.selecionar(amb);
+            abrirPainel(amb, painelX, painelY);
+        }));
+        Button hist = Ui.botao(this, "Histórico", Ui.BRANCO, Ui.CINZA);
+        hist.setOnClickListener(v -> abrirHistorico(painelAmb));
+        Button fechar = Ui.botao(this, "Fechar", 0xFFE7ECF5, Ui.AZUL);
+        fechar.setOnClickListener(v -> painel.dismiss());
+        rod.addView(trocar, Ui.peso(this, 0));
+        rod.addView(hist, Ui.peso(this, 0));
+        rod.addView(fechar, Ui.peso(this, 0));
+        box.addView(rod);
+
+        painel = new Dialog(this);
+        painel.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        painel.setContentView(box);
+        Window w = painel.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(0));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.y = Ui.dp(this, 8);
+            w.setAttributes(lp);
+        }
+        painel.setOnDismissListener(d -> { painel = null; plan.marcar(null); });
+        atualizarPainel();
+        painel.show();
+    }
+
+    private void atualizarPainel() {
+        if (painelAmb == null || painelNome == null) return;
+        Db db = Db.get(this);
+        List<Db.Foto> hoje = db.doAmbienteNoDia(planta.id, painelAmb.id, Db.hoje());
+        int total = db.contar(planta.id, painelAmb.id);
+        painelNome.setText(painelAmb.nome);
+        painelInfo.setText("Hoje: " + Ui.plural(hoje.size(), "foto", "fotos") + "  ·  Total: " + Ui.plural(total, "foto", "fotos"));
+        painelMiniaturas.removeAllViews();
+        int lado = Ui.dp(this, 80);
+        for (Db.Foto f : hoje) {
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(lado, lado);
+            lp.rightMargin = Ui.dp(this, 6);
+            painelMiniaturas.addView(iv, lp);
+            Ui.miniatura(this, iv, f.uri, 240);
+            iv.setOnClickListener(v -> startActivity(new Intent(this, FotoActivity.class).putExtra("id", f.id)));
+        }
+        if (hoje.isEmpty()) {
+            TextView t = Ui.texto(this, "As fotos de hoje deste ambiente aparecem aqui.", 13, Ui.CINZA, false);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            painelMiniaturas.addView(t, new LinearLayout.LayoutParams(-2, lado));
+        }
+    }
+
+    private void guardarPendente(Uri u, String arquivo, long ts) {
+        prefs.edit()
+                .putString("p_uri", u == null ? null : u.toString())
+                .putString("p_arq", arquivo)
+                .putLong("p_ts", ts)
+                .putInt("p_amb", painelAmb.id)
+                .putFloat("p_x", painelX)
+                .putFloat("p_y", painelY)
+                .putString("p_andar", planta.id)
+                .apply();
+    }
+
+    private void tirarFoto() {
+        long ts = System.currentTimeMillis();
+        String arq = Midia.nomeArquivo(planta.id, painelAmb.nome, ts);
+        Uri u = Midia.criarParaCamera(this, arq, ts);
+        if (u == null) { Toast.makeText(this, "Não foi possível criar o arquivo da foto", Toast.LENGTH_LONG).show(); return; }
+        guardarPendente(u, arq, ts);
+        Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        i.putExtra(MediaStore.EXTRA_OUTPUT, u);
+        i.setClipData(ClipData.newRawUri("", u));
+        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(i, REQ_CAMERA);
+        } catch (ActivityNotFoundException e) {
+            Midia.apagar(this, u);
+            Toast.makeText(this, "Nenhum app de câmera encontrado", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void escolherDaGaleria() {
+        guardarPendente(null, null, 0);
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try {
+            startActivityForResult(Intent.createChooser(i, "Escolher fotos"), REQ_GALERIA);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Nenhuma galeria encontrada", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Recupera o ambiente do cadastro em andamento (também se o Android fechou o app durante a câmera). */
+    private Planta.Ambiente ambientePendente() {
+        String andar = prefs.getString("p_andar", null);
+        if (andar != null && planta != null && !andar.equals(planta.id)) abrirAndar(andar);
+        Planta.Ambiente a = planta == null ? null : planta.porId.get(prefs.getInt("p_amb", -1));
+        if (a != null) {
+            painelAmb = a;
+            painelX = prefs.getFloat("p_x", a.x);
+            painelY = prefs.getFloat("p_y", a.y);
+        }
+        return a;
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_CAMERA) {
+            String us = prefs.getString("p_uri", null);
+            Planta.Ambiente a = ambientePendente();
+            if (us == null || a == null) return;
+            Uri u = Uri.parse(us);
+            if (res == RESULT_OK && Midia.tamanho(this, u) > 0) {
+                Db.Foto f = novaFoto(a, u, prefs.getString("p_arq", null), prefs.getLong("p_ts", System.currentTimeMillis()), "camera");
+                Db.get(this).inserir(f);
+                Toast.makeText(this, "Foto salva em " + a.nome, Toast.LENGTH_SHORT).show();
+            } else {
+                Midia.apagar(this, u);
+            }
+            prefs.edit().remove("p_uri").apply();
+            depoisDeSalvar(a);
+        } else if (req == REQ_GALERIA) {
+            Planta.Ambiente a = ambientePendente();
+            if (res != RESULT_OK || data == null || a == null) return;
+            List<Uri> origem = new ArrayList<>();
+            if (data.getClipData() != null) {
+                for (int k = 0; k < data.getClipData().getItemCount(); k++) origem.add(data.getClipData().getItemAt(k).getUri());
+            } else if (data.getData() != null) origem.add(data.getData());
+            if (origem.isEmpty()) return;
+            Toast.makeText(this, "Importando " + Ui.plural(origem.size(), "foto", "fotos") + "…", Toast.LENGTH_SHORT).show();
+            final float px = painelX, py = painelY;
+            Ui.fundo.execute(() -> {
+                int ok = 0;
+                for (Uri src : origem) {
+                    try {
+                        long ts = Midia.dataDaFoto(this, src);
+                        String arq = Midia.nomeArquivo(planta.id, a.nome, ts);
+                        Uri u = Midia.importar(this, src, arq, ts);
+                        Db.Foto f = novaFoto(a, u, arq, ts, "galeria");
+                        f.x = px;
+                        f.y = py;
+                        Db.get(this).inserir(f);
+                        ok++;
+                    } catch (Exception ignored) { }
+                }
+                final int n = ok;
+                Ui.main.post(() -> {
+                    Toast.makeText(this, Ui.plural(n, "foto importada", "fotos importadas") + " em " + a.nome, Toast.LENGTH_LONG).show();
+                    depoisDeSalvar(a);
+                });
+            });
+        }
+    }
+
+    private Db.Foto novaFoto(Planta.Ambiente a, Uri u, String arq, long ts, String origem) {
+        Db.Foto f = new Db.Foto();
+        f.andar = planta.id;
+        f.ambId = a.id;
+        f.ambNome = a.nome;
+        f.x = painelX;
+        f.y = painelY;
+        f.uri = u;
+        f.arquivo = arq;
+        f.ts = ts;
+        f.origem = origem;
+        return f;
+    }
+
+    private void depoisDeSalvar(Planta.Ambiente a) {
+        atualizarMarcas();
+        if (!cadastro) definirCadastro(true);
+        plan.selecionar(a);
+        if (painel != null && painel.isShowing()) atualizarPainel();
+        else abrirPainel(a, painelX, painelY);
+    }
+}

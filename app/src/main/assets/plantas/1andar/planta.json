@@ -1,0 +1,46 @@
+{
+ "id": "1andar",
+ "nome": "1º andar – Hospital Regional",
+ "unidade": "CHS – Conjunto Hospitalar de Sorocaba",
+ "origem": [
+  330,
+  150
+ ],
+ "largura": 2730,
+ "altura": 2020,
+ "tile": 512,
+ "niveis": [
+  {
+   "nivel": 0,
+   "escala": 3.0,
+   "largura": 8190,
+   "altura": 6060,
+   "nx": 16,
+   "ny": 12
+  },
+  {
+   "nivel": 1,
+   "escala": 1.5,
+   "largura": 4095,
+   "altura": 3030,
+   "nx": 8,
+   "ny": 6
+  },
+  {
+   "nivel": 2,
+   "escala": 0.75,
+   "largura": 2047,
+   "altura": 1515,
+   "nx": 4,
+   "ny": 3
+  },
+  {
+   "nivel": 3,
+   "escala": 0.375,
+   "largura": 1023,
+   "altura": 757,
+   "nx": 2,
+   "ny": 2
+  }
+ ]
+}
