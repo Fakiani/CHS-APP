@@ -1,6 +1,8 @@
 {
  "id": "1andar",
- "nome": "1º andar – Hospital Regional",
+ "nome": "Retaguarda",
+ "pavimento": "1º andar",
+ "ordem": 1,
  "unidade": "CHS – Conjunto Hospitalar de Sorocaba",
  "origem": [
   330,

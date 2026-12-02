@@ -72,7 +72,8 @@ public class MainActivity extends Activity implements PlanView.Listener {
         tit.setOrientation(LinearLayout.VERTICAL);
         titulo = Ui.texto(this, "", 16, Ui.BRANCO, true);
         tit.addView(titulo);
-        tit.addView(Ui.texto(this, "CHS – Conjunto Hospitalar de Sorocaba", 12, 0xFFB9C3D9, false));
+        tit.addView(Ui.texto(this, "CHS – Sorocaba  ·  toque para trocar ▾", 12, 0xFFB9C3D9, false));
+        tit.setOnClickListener(v -> trocarPlanta());
         barra.addView(tit, new LinearLayout.LayoutParams(0, -2, 1));
         Button btFotos = Ui.botao(this, "Fotos", 0xFF2B3A5E, Ui.BRANCO);
         btFotos.setOnClickListener(v -> startActivity(new Intent(this, DatasActivity.class).putExtra("andar", planta.id)));
@@ -131,9 +132,12 @@ public class MainActivity extends Activity implements PlanView.Listener {
 
         setContentView(raiz);
 
-        List<String> andares = Planta.andares(this);
-        String andar = prefs.getString("andar", andares.isEmpty() ? "1andar" : andares.get(0));
-        if (!andares.contains(andar) && !andares.isEmpty()) andar = andares.get(0);
+        // abre na última planta usada; na primeira vez, na primeira da lista (menor pavimento)
+        List<Planta.Info> plantas = Planta.listar(this);
+        String andar = prefs.getString("andar", null);
+        boolean existe = false;
+        for (Planta.Info i : plantas) if (i.id.equals(andar)) existe = true;
+        if (!existe) andar = plantas.isEmpty() ? "1andar" : plantas.get(0).id;
         abrirAndar(andar);
         definirCadastro(cadastro);
     }
@@ -145,9 +149,15 @@ public class MainActivity extends Activity implements PlanView.Listener {
 
     private void abrirAndar(String id) {
         try {
+            boolean troca = planta != null && !planta.id.equals(id);
             planta = Planta.carregar(this, id);
             prefs.edit().putString("andar", id).apply();
-            titulo.setText(planta.nome);
+            if (troca) {
+                plan.selecionar(null);
+                plan.marcar(null);
+                if ("item".equals(modoCor)) modoCor = "geral";   // o item escolhido era da outra planta
+            }
+            titulo.setText(planta.titulo());
             plan.configurar(planta, this);
             atualizarMarcas();
         } catch (Exception e) {
@@ -223,7 +233,7 @@ public class MainActivity extends Activity implements PlanView.Listener {
         pm.getMenu().add(0, 1, 0, "Fotos de hoje");
         pm.getMenu().add(0, 2, 0, "Fotos por data");
         pm.getMenu().add(0, 3, 0, "Buscar ambiente");
-        if (Planta.andares(this).size() > 1) pm.getMenu().add(0, 4, 0, "Trocar de andar");
+        if (Planta.andares(this).size() > 1) pm.getMenu().add(0, 4, 0, "Trocar de planta");
         pm.getMenu().add(0, 6, 0, "Itens da medição");
         pm.getMenu().add(0, 7, 0, "Exportar medição (XLSX)");
         pm.getMenu().add(0, 8, 0, "Importar planilha (XLSX)");
@@ -246,9 +256,7 @@ public class MainActivity extends Activity implements PlanView.Listener {
                     });
                     return true;
                 case 4:
-                    List<String> l = Planta.andares(this);
-                    new AlertDialog.Builder(this).setTitle("Andar")
-                            .setItems(l.toArray(new String[0]), (d, w) -> abrirAndar(l.get(w))).show();
+                    trocarPlanta();
                     return true;
                 case 5:
                     ajuda();
@@ -257,7 +265,7 @@ public class MainActivity extends Activity implements PlanView.Listener {
                     startActivity(new Intent(this, ItensActivity.class).putExtra("andar", planta.id));
                     return true;
                 case 7:
-                    Exportar.perguntar(this, planta.id, planta.nome);
+                    Exportar.perguntar(this, planta.id, planta.titulo().replace(" › ", " – "));
                     return true;
                 case 8:
                     ItensActivity.importarPlanilha(this);
@@ -274,9 +282,40 @@ public class MainActivity extends Activity implements PlanView.Listener {
         pm.show();
     }
 
+    /** Seletor em dois níveis: primeiro o pavimento, depois a planta (nome macro) daquele pavimento. */
+    private void trocarPlanta() {
+        java.util.LinkedHashMap<String, List<Planta.Info>> m = Planta.porPavimento(this);
+        if (m.isEmpty()) return;
+        List<String> pavs = new java.util.ArrayList<>(m.keySet());
+        String[] op = new String[pavs.size()];
+        for (int i = 0; i < op.length; i++) {
+            String pv = pavs.get(i);
+            boolean atual = planta != null && pv.equals(planta.pavimento);
+            int n = m.get(pv).size();
+            op[i] = (pv.isEmpty() ? "Sem pavimento" : pv) + "  (" + n + (n == 1 ? " planta)" : " plantas)") + (atual ? "  ✓" : "");
+        }
+        new AlertDialog.Builder(this).setTitle("Pavimento").setItems(op, (d, w) -> {
+            String pv = pavs.get(w);
+            List<Planta.Info> l = m.get(pv);
+            String[] nomes = new String[l.size()];
+            for (int i = 0; i < nomes.length; i++)
+                nomes[i] = l.get(i).nome + (planta != null && l.get(i).id.equals(planta.id) ? "  ✓" : "");
+            new AlertDialog.Builder(this).setTitle(pv.isEmpty() ? "Planta" : pv)
+                    .setItems(nomes, (d2, w2) -> {
+                        String id = l.get(w2).id;
+                        if (planta == null || !id.equals(planta.id)) {
+                            if (cadastro) definirCadastro(false);
+                            abrirAndar(id);
+                        }
+                    })
+                    .setNegativeButton("Voltar", (d2, w2) -> trocarPlanta()).show();
+        }).show();
+    }
+
     private void ajuda() {
         new AlertDialog.Builder(this).setTitle("Como usar")
-                .setMessage("1. Navegue pela planta com os dedos: arraste para mover e abra/feche os dedos para o zoom. Dois toques aproximam.\n\n"
+                .setMessage("0. Para trocar de planta, toque no nome dela no alto da tela (ou no menu ⋮ › Trocar de planta): escolha o pavimento e depois o trecho, como 1º andar › Retaguarda ou Térreo › Ressonância magnética. O app abre sempre na última planta usada.\n\n"
+                        + "1. Navegue pela planta com os dedos: arraste para mover e abra/feche os dedos para o zoom. Dois toques aproximam.\n\n"
                         + "2. Toque em \"Ligar modo cadastro\" e depois no ambiente onde você está. Tire uma ou várias fotos, ou escolha da galeria.\n\n"
                         + "3. Desligue o modo cadastro para navegar até o próximo ambiente.\n\n"
                         + "4. Em \"Fotos\" ficam as fotos separadas por data e por ambiente, para abrir, compartilhar no WhatsApp ou salvar em ZIP.\n\n"

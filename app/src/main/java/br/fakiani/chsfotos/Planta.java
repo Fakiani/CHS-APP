@@ -18,7 +18,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
-/** Planta de um andar: blocos de imagem (tiles) e ambientes com seus polígonos.
+/** Planta de um trecho de um pavimento (ex.: 1º andar › Retaguarda): blocos de imagem (tiles) e
+ *  ambientes com seus polígonos. O id (pasta em assets/plantas) é a chave gravada nas fotos e na
+ *  medição; nome e pavimento são só para exibição.
  *  Todas as coordenadas são em pontos do PDF, relativas ao canto da área recortada. */
 final class Planta {
 
@@ -57,7 +59,15 @@ final class Planta {
         @Override public String toString() { return nome; }
     }
 
-    String id, nome, unidade;
+    /** Resumo de uma planta para o seletor Pavimento › Nome. */
+    static final class Info {
+        String id, nome, pavimento;
+        int ordem;
+        @Override public String toString() { return nome; }
+    }
+
+    String id, nome, pavimento, unidade;
+    int ordem;
     float largura, altura;
     int tile;
     final List<Nivel> niveis = new ArrayList<>();      // do mais detalhado (0) ao mais leve
@@ -74,12 +84,46 @@ final class Planta {
         return r;
     }
 
+    /** Todas as plantas, em ordem de pavimento (campo "ordem") e depois de nome. */
+    static List<Info> listar(Context c) {
+        List<Info> r = new ArrayList<>();
+        for (String id : andares(c)) {
+            try {
+                JSONObject j = new JSONObject(ler(c, "plantas/" + id + "/planta.json"));
+                Info i = new Info();
+                i.id = id;
+                i.nome = j.optString("nome", id);
+                i.pavimento = j.optString("pavimento", "");
+                i.ordem = j.optInt("ordem", 99);
+                r.add(i);
+            } catch (Exception ignored) { }
+        }
+        r.sort((a, b) -> a.ordem != b.ordem ? Integer.compare(a.ordem, b.ordem) : a.nome.compareToIgnoreCase(b.nome));
+        return r;
+    }
+
+    /** Pavimentos na ordem de exibição, cada um com suas plantas. */
+    static java.util.LinkedHashMap<String, List<Info>> porPavimento(Context c) {
+        java.util.LinkedHashMap<String, List<Info>> m = new java.util.LinkedHashMap<>();
+        for (Info i : listar(c)) {
+            List<Info> l = m.get(i.pavimento);
+            if (l == null) { l = new ArrayList<>(); m.put(i.pavimento, l); }
+            l.add(i);
+        }
+        return m;
+    }
+
+    /** "1º andar › Retaguarda" (ou só o nome, se a planta não tiver pavimento). */
+    String titulo() { return pavimento == null || pavimento.isEmpty() ? nome : pavimento + " › " + nome; }
+
     static Planta carregar(Context c, String id) throws Exception {
         Planta p = new Planta();
         String base = "plantas/" + id + "/";
         JSONObject j = new JSONObject(ler(c, base + "planta.json"));
         p.id = j.getString("id");
         p.nome = j.getString("nome");
+        p.pavimento = j.optString("pavimento", "");
+        p.ordem = j.optInt("ordem", 99);
         p.unidade = j.optString("unidade", "");
         p.largura = (float) j.getDouble("largura");
         p.altura = (float) j.getDouble("altura");

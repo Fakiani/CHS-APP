@@ -1,0 +1,48 @@
+{
+ "id": "terreo-rm",
+ "nome": "Ressonância magnética",
+ "pavimento": "Térreo",
+ "ordem": 0,
+ "unidade": "CHS – Conjunto Hospitalar de Sorocaba",
+ "origem": [
+  560,
+  430
+ ],
+ "largura": 1985,
+ "altura": 1005,
+ "tile": 512,
+ "niveis": [
+  {
+   "nivel": 0,
+   "escala": 3.0,
+   "largura": 5955,
+   "altura": 3015,
+   "nx": 12,
+   "ny": 6
+  },
+  {
+   "nivel": 1,
+   "escala": 1.5,
+   "largura": 2977,
+   "altura": 1507,
+   "nx": 6,
+   "ny": 3
+  },
+  {
+   "nivel": 2,
+   "escala": 0.75,
+   "largura": 1488,
+   "altura": 753,
+   "nx": 3,
+   "ny": 2
+  },
+  {
+   "nivel": 3,
+   "escala": 0.375,
+   "largura": 744,
+   "altura": 376,
+   "nx": 2,
+   "ny": 1
+  }
+ ]
+}

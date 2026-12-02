@@ -21,6 +21,6 @@ while True:
     levels.append(dict(nivel=lv,escala=sc,largura=cur.width,altura=cur.height,nx=nx,ny=ny))
     if cur.width<=1200: break
     cur=cur.resize((cur.width//2,cur.height//2),Image.LANCZOS); sc/=2; lv+=1
-json.dump(dict(id='1andar',nome='1º andar – Hospital Regional',unidade='CHS – Conjunto Hospitalar de Sorocaba',origem=[CX,CY],largura=W,altura=H,tile=T,niveis=levels),open(f'{OUT}/planta.json','w'),ensure_ascii=False,indent=1)
+json.dump(dict(id='1andar',nome='Retaguarda',pavimento='1º andar',ordem=1,unidade='CHS – Conjunto Hospitalar de Sorocaba',origem=[CX,CY],largura=W,altura=H,tile=T,niveis=levels),open(f'{OUT}/planta.json','w'),ensure_ascii=False,indent=1)
 shutil.copy('ambientes.json',f'{OUT}/ambientes.json')
 print(levels)

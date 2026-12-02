@@ -1,6 +1,10 @@
 # CHS Fotos
 
-App Android para vincular fotos de obra aos ambientes da planta do CHS – Conjunto Hospitalar de Sorocaba (piloto: 1º andar).
+App Android para vincular fotos de obra aos ambientes da planta do CHS – Conjunto Hospitalar de Sorocaba.
+
+Plantas no app (menu Pavimento › nome):
+- **Térreo › Ressonância magnética** (27 ambientes)
+- **1º andar › Retaguarda** (138 ambientes)
 
 ## Como instalar
 1. Abra a página **Releases** deste repositório no celular e baixe o arquivo `CHS-Fotos-0.1.N.apk` mais recente.
@@ -10,7 +14,7 @@ App Android para vincular fotos de obra aos ambientes da planta do CHS – Conju
 Requer Android 10 ou mais recente.
 
 ## Como usar
-1. O app abre na planta. Arraste para mover, abra/feche os dedos para o zoom, dois toques aproximam.
+1. O app abre na última planta usada. Para trocar, toque no nome da planta no alto da tela e escolha o pavimento e depois o trecho. Arraste para mover, abra/feche os dedos para o zoom, dois toques aproximam.
 2. Toque em **Ligar modo cadastro** e depois no ambiente onde você está. Tire uma ou várias fotos, ou escolha da galeria.
 3. Desligue o modo cadastro, vá até o próximo ambiente e repita.
 4. Em **Fotos**, as fotos ficam separadas por data e por ambiente: abrir, compartilhar (WhatsApp etc.) ou salvar um ZIP com uma pasta por ambiente (em Downloads/CHS Fotos).
@@ -27,6 +31,7 @@ Com o modo cadastro desligado, tocar num ambiente mostra o resumo de fotos e do 
 As fotos também ficam na galeria, no álbum **CHS Fotos**, com nomes do tipo `CHS_1andar_2026-12-02_143015_Quarto-121.jpg`.
 
 ## Estrutura
-- `app/src/main/assets/plantas/<andar>/` – blocos da planta (`t0`…`t3`), `planta.json` e `ambientes.json` (polígonos em pontos do PDF).
-- `tools/` – scripts Python que geraram os blocos e os ambientes a partir do PDF (`seeds.py` tem os nomes e posições dos ambientes).
+- `app/src/main/assets/plantas/<id>/` – blocos da planta (`t0`…`t3`), `planta.json` (nome, pavimento, ordem no menu) e `ambientes.json` (polígonos em pontos do PDF). O `<id>` (`1andar`, `terreo-rm`) é a chave gravada nas fotos e na medição: não renomear a pasta.
+- `tools/` – scripts Python do 1º andar › Retaguarda (`seeds.py` tem os nomes e posições dos ambientes).
+- `tools/terreo/` – scripts do Térreo › Ressonância magnética: `paredes.py` (máscara de paredes a partir dos vetores, com `cortes.py` para vãos e divisões sem parede) → `ambientes.py` (usa `sementes.py`) → `blocos.py`; `previa.py` gera a imagem de conferência. Rodar dentro de uma pasta de trabalho com `PYTHONPATH=tools/terreo`, passando o PDF da planta.
 - O APK é compilado pelo GitHub Actions a cada push e publicado em Releases.
