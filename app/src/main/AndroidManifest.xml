@@ -28,6 +28,8 @@
         <activity android:name=".DatasActivity" android:label="Fotos por data" />
         <activity android:name=".DiaActivity" android:label="Fotos do dia" />
         <activity android:name=".AmbienteActivity" android:label="Histórico do ambiente" />
+        <activity android:name=".ChecklistActivity" android:label="Checklist" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ItensActivity" android:label="Itens da medição" android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".FotoActivity"
             android:label="Foto"

@@ -48,6 +48,9 @@ public class PlanView extends View {
     private Set<Integer> comFotos = new HashSet<>();
     private float[] pinos = new float[0];
     private float[] marca;   // último ponto tocado no modo cadastro
+    private java.util.Map<Integer, Float> avanco;   // % por ambiente (planta colorida); null = cor das fotos
+    private int maxPct = 95;
+    private final Paint pAvanco = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint pBloco = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint pTinta = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -128,6 +131,12 @@ public class PlanView extends View {
         invalidate();
     }
 
+    void cores(java.util.Map<Integer, Float> pct, int max) {
+        avanco = pct;
+        maxPct = max;
+        invalidate();
+    }
+
     void ajustar() {
         if (planta == null || getWidth() == 0) return;
         float s = Math.min(getWidth() / planta.largura, getHeight() / planta.altura) * 0.96f;
@@ -198,8 +207,17 @@ public class PlanView extends View {
         }
         if (alvo != base) desenharNivel(c, alvo, vis);
 
-        for (Planta.Ambiente a : planta.ambientes)
-            if (comFotos.contains(a.id)) c.drawPath(a.path, pTinta);
+        if (avanco != null) {
+            for (Planta.Ambiente a : planta.ambientes) {
+                Float p = avanco.get(a.id);
+                if (p == null) continue;
+                pAvanco.setColor((ChecklistActivity.corPct(p, maxPct) & 0x00FFFFFF) | 0x80000000);
+                c.drawPath(a.path, pAvanco);
+            }
+        } else {
+            for (Planta.Ambiente a : planta.ambientes)
+                if (comFotos.contains(a.id)) c.drawPath(a.path, pTinta);
+        }
         if (selecionado != null) {
             pSelBorda.setStrokeWidth(3 * dens / s);
             c.drawPath(selecionado.path, pSel);

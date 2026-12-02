@@ -38,6 +38,10 @@ public class MainActivity extends Activity implements PlanView.Listener {
     private TextView titulo, aviso;
     private Button btCadastro;
     private boolean cadastro;
+    private LinearLayout legenda;
+    private TextView legendaTxt;
+    private String modoCor = "fotos";   // fotos | geral | item
+    private long corItem = -1;
 
     // painel do ambiente (modo cadastro)
     private Dialog painel;
@@ -101,6 +105,30 @@ public class MainActivity extends Activity implements PlanView.Listener {
         lpa.setMargins(0, 0, Ui.dp(this, 14), Ui.dp(this, 25));
         raiz.addView(btAjustar, lpa);
 
+        legenda = new LinearLayout(this);
+        legenda.setOrientation(LinearLayout.VERTICAL);
+        legenda.setBackground(Ui.fundo(this, 0xF2FFFFFF, 10));
+        legenda.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+        legenda.setElevation(Ui.dp(this, 3));
+        legendaTxt = Ui.texto(this, "", 12, Ui.AZUL, true);
+        legendaTxt.setMaxWidth(Ui.dp(this, 170));
+        legenda.addView(legendaTxt);
+        android.view.View faixa = new android.view.View(this);
+        android.graphics.drawable.GradientDrawable gr = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{ChecklistActivity.corPct(1, 95), ChecklistActivity.corPct(47, 95), ChecklistActivity.corPct(95, 95)});
+        gr.setCornerRadius(Ui.dp(this, 3));
+        faixa.setBackground(gr);
+        LinearLayout.LayoutParams lpf = new LinearLayout.LayoutParams(Ui.dp(this, 150), Ui.dp(this, 8));
+        lpf.topMargin = Ui.dp(this, 4);
+        legenda.addView(faixa, lpf);
+        legenda.addView(Ui.texto(this, "0%                    concluído", 11, Ui.CINZA, false));
+        legenda.setOnClickListener(v -> escolherCor());
+        FrameLayout.LayoutParams lpl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        lpl.setMargins(Ui.dp(this, 10), 0, 0, Ui.dp(this, 90));
+        raiz.addView(legenda, lpl);
+        legenda.setVisibility(View.GONE);
+
         setContentView(raiz);
 
         List<String> andares = Planta.andares(this);
@@ -140,6 +168,46 @@ public class MainActivity extends Activity implements PlanView.Listener {
         float[] pts = new float[todas.size() * 2];
         for (int i = 0; i < todas.size(); i++) { pts[2 * i] = todas.get(i).x; pts[2 * i + 1] = todas.get(i).y; }
         plan.marcas(db.ambientesComFotos(planta.id), pts);
+        atualizarCores();
+    }
+
+    private void atualizarCores() {
+        if (planta == null || legenda == null) return;
+        if ("fotos".equals(modoCor)) {
+            plan.cores(null, Medicao.maximo(this));
+            legenda.setVisibility(View.GONE);
+            return;
+        }
+        Long item = "item".equals(modoCor) ? corItem : null;
+        plan.cores(Medicao.porAmbiente(this, planta.id, item), Medicao.maximo(this));
+        String nomeCor = "Avanço geral";
+        if (item != null) {
+            Medicao.Item it = Medicao.item(this, item);
+            nomeCor = it == null ? "Item removido" : "Avanço: " + it.titulo();
+        }
+        legendaTxt.setText(nomeCor);
+        legenda.setVisibility(View.VISIBLE);
+    }
+
+    private void escolherCor() {
+        List<Medicao.Item> itens = Medicao.itens(this, planta.id);
+        String[] op = {"Fotos (ambientes com foto em verde)", "Avanço geral da medição", "Avanço de um item…"};
+        new AlertDialog.Builder(this).setTitle("Cor da planta").setItems(op, (d, w) -> {
+            if (w == 0) modoCor = "fotos";
+            else if (w == 1) modoCor = "geral";
+            else {
+                if (itens.isEmpty()) { Toast.makeText(this, "Nenhum item cadastrado", Toast.LENGTH_SHORT).show(); return; }
+                String[] n = new String[itens.size()];
+                for (int i = 0; i < n.length; i++) n[i] = itens.get(i).titulo();
+                new AlertDialog.Builder(this).setTitle("Item").setItems(n, (d2, w2) -> {
+                    modoCor = "item";
+                    corItem = itens.get(w2).id;
+                    atualizarCores();
+                }).show();
+                return;
+            }
+            atualizarCores();
+        }).show();
     }
 
     private void definirCadastro(boolean on) {
@@ -156,6 +224,11 @@ public class MainActivity extends Activity implements PlanView.Listener {
         pm.getMenu().add(0, 2, 0, "Fotos por data");
         pm.getMenu().add(0, 3, 0, "Buscar ambiente");
         if (Planta.andares(this).size() > 1) pm.getMenu().add(0, 4, 0, "Trocar de andar");
+        pm.getMenu().add(0, 6, 0, "Itens da medição");
+        pm.getMenu().add(0, 7, 0, "Exportar medição (XLSX)");
+        pm.getMenu().add(0, 8, 0, "Importar planilha (XLSX)");
+        pm.getMenu().add(0, 9, 0, "Cor da planta");
+        pm.getMenu().add(0, 10, 0, "Retenção");
         pm.getMenu().add(0, 5, 0, "Como usar");
         pm.setOnMenuItemClickListener(it -> {
             switch (it.getItemId()) {
@@ -180,6 +253,21 @@ public class MainActivity extends Activity implements PlanView.Listener {
                 case 5:
                     ajuda();
                     return true;
+                case 6:
+                    startActivity(new Intent(this, ItensActivity.class).putExtra("andar", planta.id));
+                    return true;
+                case 7:
+                    Exportar.perguntar(this, planta.id, planta.nome);
+                    return true;
+                case 8:
+                    ItensActivity.importarPlanilha(this);
+                    return true;
+                case 9:
+                    escolherCor();
+                    return true;
+                case 10:
+                    ItensActivity.configurarRetencao(this, this::atualizarCores);
+                    return true;
             }
             return false;
         });
@@ -192,7 +280,10 @@ public class MainActivity extends Activity implements PlanView.Listener {
                         + "2. Toque em \"Ligar modo cadastro\" e depois no ambiente onde você está. Tire uma ou várias fotos, ou escolha da galeria.\n\n"
                         + "3. Desligue o modo cadastro para navegar até o próximo ambiente.\n\n"
                         + "4. Em \"Fotos\" ficam as fotos separadas por data e por ambiente, para abrir, compartilhar no WhatsApp ou salvar em ZIP.\n\n"
-                        + "Com o modo cadastro desligado, tocar num ambiente verde mostra o histórico de fotos dele. "
+                        + "5. Checklist: no painel do ambiente (ou tocando nele com o cadastro desligado), abra o Checklist e atualize o % de cada item pela barra. "
+                        + "A barra vai até 100% menos a retenção (padrão 5%, ajustável no menu Retenção). Com o item no máximo, aparece \"Liberar retenção\" para levar a 100%.\n\n"
+                        + "6. No menu: Itens da medição (cadastro e ambientes de cada item), Exportar medição (XLSX por período) e Cor da planta (pinta os ambientes pelo avanço).\n\n"
+                        + "Com o modo cadastro desligado, tocar num ambiente mostra o resumo de fotos e do checklist. "
                         + "As fotos também ficam na galeria, no álbum \"CHS Fotos\".")
                 .setPositiveButton("OK", null).show();
     }
@@ -201,8 +292,7 @@ public class MainActivity extends Activity implements PlanView.Listener {
         if (!cadastro) {
             if (a == null) return;
             plan.selecionar(a);
-            if (Db.get(this).contar(planta.id, a.id) > 0) abrirHistorico(a);
-            else Toast.makeText(this, a.nome + " – sem fotos ainda", Toast.LENGTH_SHORT).show();
+            resumoAmbiente(a);
             return;
         }
         plan.marcar(new float[]{x, y});
@@ -216,6 +306,25 @@ public class MainActivity extends Activity implements PlanView.Listener {
         }
         plan.selecionar(a);
         abrirPainel(a, x, y);
+    }
+
+    private void resumoAmbiente(Planta.Ambiente a) {
+        int nf = Db.get(this).contar(planta.id, a.id);
+        List<Medicao.ItemAmb> itens = Medicao.doAmbiente(this, planta.id, a.id);
+        String msg = "Fotos: " + nf + "\nChecklist: " + (itens.isEmpty() ? "sem itens"
+                : Ui.plural(itens.size(), "item", "itens") + ", avanço geral " + Medicao.fmtPct(Medicao.geral(itens)));
+        new AlertDialog.Builder(this).setTitle(a.nome).setMessage(msg)
+                .setPositiveButton("Checklist", (d, w) -> abrirChecklist(a))
+                .setNeutralButton("Fotos", (d, w) -> {
+                    if (nf > 0) abrirHistorico(a);
+                    else Toast.makeText(this, a.nome + " – sem fotos ainda", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Fechar", (d, w) -> plan.selecionar(null)).show();
+    }
+
+    private void abrirChecklist(Planta.Ambiente a) {
+        startActivity(new Intent(this, ChecklistActivity.class)
+                .putExtra("andar", planta.id).putExtra("amb", a.id).putExtra("nome", a.nome));
     }
 
     private void abrirHistorico(Planta.Ambiente a) {
@@ -271,6 +380,11 @@ public class MainActivity extends Activity implements PlanView.Listener {
         }));
         Button hist = Ui.botao(this, "Histórico", Ui.BRANCO, Ui.CINZA);
         hist.setOnClickListener(v -> abrirHistorico(painelAmb));
+        Button check = Ui.botao(this, "✓  Checklist / % de conclusão", 0xFFE3F2E7, Ui.VERDE);
+        check.setOnClickListener(v -> abrirChecklist(painelAmb));
+        LinearLayout.LayoutParams lpc = new LinearLayout.LayoutParams(-1, Ui.dp(this, 46));
+        lpc.topMargin = Ui.dp(this, 8);
+        box.addView(check, lpc);
         Button fechar = Ui.botao(this, "Fechar", 0xFFE7ECF5, Ui.AZUL);
         fechar.setOnClickListener(v -> painel.dismiss());
         rod.addView(trocar, Ui.peso(this, 0));

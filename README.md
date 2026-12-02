@@ -15,7 +15,15 @@ Requer Android 10 ou mais recente.
 3. Desligue o modo cadastro, vá até o próximo ambiente e repita.
 4. Em **Fotos**, as fotos ficam separadas por data e por ambiente: abrir, compartilhar (WhatsApp etc.) ou salvar um ZIP com uma pasta por ambiente (em Downloads/CHS Fotos).
 
-Com o modo cadastro desligado, tocar num ambiente verde mostra o histórico de fotos dele.
+Com o modo cadastro desligado, tocar num ambiente mostra o resumo de fotos e do checklist.
+
+## Checklist / medição
+- Cada item da medição pode estar em vários ambientes, com quantidade em cada um. O % do item é ponderado pelas quantidades (sem quantidade, os ambientes pesam igual).
+- No checklist do ambiente, o % é lançado por uma barra de 0 a (100% − retenção). A retenção é configurável no menu (padrão 5%; com 0% a barra vai a 100%). Com o item no máximo, "Liberar retenção" leva aquele item naquele ambiente a 100%.
+- Cada lançamento guarda data, % e observação opcional (histórico completo; toque e segure para apagar um lançamento).
+- **Exportar medição (XLSX)**: abas Medição (por item: % acumulado anterior, do período e atual, e valores quando há preço), Por ambiente e Lançamentos. Salva em Downloads/CHS Fotos.
+- **Cor da planta**: pinta os ambientes pelo avanço geral ou de um item.
+- **Importar planilha (XLSX)**: aguardando o formato da planilha de medição. Por enquanto, itens de teste são cadastrados no app.
 As fotos também ficam na galeria, no álbum **CHS Fotos**, com nomes do tipo `CHS_1andar_2026-12-02_143015_Quarto-121.jpg`.
 
 ## Estrutura

@@ -41,16 +41,21 @@ final class Db extends SQLiteOpenHelper {
         return inst;
     }
 
-    private Db(Context c) { super(c, "fotos.db", null, 1); }
+    private Db(Context c) { super(c, "fotos.db", null, 2); }
 
     @Override public void onCreate(SQLiteDatabase d) {
         d.execSQL("CREATE TABLE fotos(id INTEGER PRIMARY KEY AUTOINCREMENT, andar TEXT, amb_id INTEGER, amb_nome TEXT,"
                 + " x REAL, y REAL, uri TEXT, arquivo TEXT, data TEXT, hora TEXT, ts INTEGER, origem TEXT)");
         d.execSQL("CREATE INDEX ix_data ON fotos(andar, data)");
         d.execSQL("CREATE INDEX ix_amb ON fotos(andar, amb_id)");
+        Medicao.criarTabelas(d);
     }
 
-    @Override public void onUpgrade(SQLiteDatabase d, int a, int b) { }
+    @Override public void onUpgrade(SQLiteDatabase d, int a, int b) {
+        if (a < 2) Medicao.criarTabelas(d);
+    }
+
+    @Override public void onConfigure(SQLiteDatabase d) { d.setForeignKeyConstraintsEnabled(true); }
 
     static String data(long ts) { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(ts)); }
     static String hora(long ts) { return new SimpleDateFormat("HH:mm", Locale.US).format(new Date(ts)); }
