@@ -1,0 +1,40 @@
+{
+ "id": "subsolo-hr",
+ "nome": "Hospital Regional",
+ "pavimento": "Subsolo",
+ "ordem": -1,
+ "unidade": "CHS – Conjunto Hospitalar de Sorocaba",
+ "origem": [
+  600,
+  190
+ ],
+ "largura": 1430,
+ "altura": 1690,
+ "tile": 512,
+ "niveis": [
+  {
+   "nivel": 0,
+   "escala": 3.0,
+   "largura": 4290,
+   "altura": 5070,
+   "nx": 9,
+   "ny": 10
+  },
+  {
+   "nivel": 1,
+   "escala": 1.5,
+   "largura": 2145,
+   "altura": 2535,
+   "nx": 5,
+   "ny": 5
+  },
+  {
+   "nivel": 2,
+   "escala": 0.75,
+   "largura": 1072,
+   "altura": 1267,
+   "nx": 3,
+   "ny": 3
+  }
+ ]
+}
